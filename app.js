@@ -1,168 +1,200 @@
-const tables = [
-  { id: "T01", name: "Ultra 1", x: 31, y: 27, zone: "ULTRA" },
-  { id: "T02", name: "Ultra 2", x: 24, y: 38, zone: "ULTRA" },
-  { id: "T03", name: "Ultra 3", x: 38, y: 38, zone: "ULTRA" },
-  { id: "T04", name: "Ultra 4", x: 31, y: 49, zone: "ULTRA" },
-  { id: "T05", name: "Royal 1", x: 72, y: 64, zone: "ROYAL" },
-  { id: "T06", name: "Royal 2", x: 72, y: 75, zone: "ROYAL" },
-  { id: "T07", name: "Royal 3", x: 72, y: 86, zone: "ROYAL" },
-  { id: "T08", name: "Mini Royal", x: 50, y: 28, zone: "MINI ROYAL" },
-  { id: "T09", name: "Piste 1", x: 57, y: 34, zone: "PISTE" },
-  { id: "T10", name: "Piste 2", x: 57, y: 46, zone: "PISTE" },
-  { id: "T11", name: "Piste 3", x: 57, y: 58, zone: "PISTE" },
-  { id: "T12", name: "Piste 4", x: 43, y: 78, zone: "PISTE" }
-];
+import { supabaseConfig } from "./supabase-config.js";
 
 const $ = (selector) => document.querySelector(selector);
 const floorplan = $("#floorplan");
 const dateStrip = $("#date-strip");
 const bookingForm = $("#booking-form");
 const guestCount = $("#guest-count");
-const selectedDateInput = $("#service-date");
-const monthLabel = $("#month-label");
-const availabilityStatus = $("#availability-status");
-const tableCount = $("#table-count");
-const apiEndpoint = bookingForm.dataset.endpoint.trim();
 const availability = new Map();
-let selectedTable = null;
-let selectedDate = null;
+const categoryColors = {
+  Ultra: "#8e754a",
+  Royal: "#806b9c",
+  "Mini Royal": "#877451",
+  "Piste / Estrade": "#596d82",
+  VIP: "#956f4e",
+  Rotonde: "#607c68",
+  Carré: "#69716b"
+};
+let selectedDate;
+let selectedTable;
+let selectedDateButton;
+let dateButtons = [];
 let availabilityRequest;
 let refreshTimer;
-
-function nextFriday(fromDate = new Date()) {
-  const date = new Date(fromDate);
-  date.setHours(12, 0, 0, 0);
-  const daysUntilFriday = (5 - date.getDay() + 7) % 7;
-  date.setDate(date.getDate() + daysUntilFriday);
-  return date;
-}
+let submitted = false;
 
 function localDateValue(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 function formatDate(date, options) {
   return new Intl.DateTimeFormat("fr-FR", options).format(date);
 }
 
-function clearMessages() {
-  $("#form-error").hidden = true;
-  $("#form-error").textContent = "";
-  $("#form-success").hidden = true;
-  $("#form-success").textContent = "";
+function nextServiceDate(from = new Date()) {
+  const date = new Date(from);
+  date.setHours(12, 0, 0, 0);
+  const daysUntilFriday = (5 - date.getDay() + 7) % 7;
+  date.setDate(date.getDate() + daysUntilFriday);
+  return date;
 }
 
-function setAvailabilityMessage(message, state = "") {
-  availabilityStatus.textContent = message;
-  availabilityStatus.className = `availability-status${state ? ` ${state}` : ""}`;
-  $("#room-status").classList.toggle("offline", state === "error");
+function setConnectionStatus(online, text) {
+  const status = $("#connection-status");
+  status.classList.toggle("offline", !online);
+  status.innerHTML = `<i></i> ${text}`;
+}
+
+function setError(message) {
+  const box = $("#app-error");
+  box.textContent = message;
+  box.hidden = !message;
+}
+
+function clearFormMessages() {
+  $("#form-error").textContent = "";
+  $("#form-error").hidden = true;
+  $("#save-status").textContent = "";
+  $("#save-status").hidden = true;
 }
 
 function renderDates() {
-  const firstFriday = nextFriday();
+  const firstServiceDate = nextServiceDate();
   const dates = [];
-  for (let week = 0; week < 3; week += 1) {
-    const friday = new Date(firstFriday);
+  for (let week = 0; week < 5; week += 1) {
+    const friday = new Date(firstServiceDate);
     friday.setDate(friday.getDate() + week * 7);
     const saturday = new Date(friday);
     saturday.setDate(saturday.getDate() + 1);
     dates.push(friday, saturday);
   }
-  monthLabel.textContent = formatDate(dates[0], { month: "long", year: "numeric" }).toUpperCase();
+
   dateStrip.replaceChildren();
-  dates.forEach((date, index) => {
+  dateButtons = dates.map((date) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "date-option";
     button.setAttribute("aria-pressed", "false");
-    button.innerHTML = `<span>${index % 2 === 0 ? "VEN" : "SAM"}</span><span>${formatDate(date, { day: "2-digit" })}</span>`;
+    const day = document.createElement("span");
+    day.textContent = formatDate(date, { weekday: "short" }).replace(".", "");
+    const number = document.createElement("span");
+    number.textContent = formatDate(date, { day: "2-digit" });
+    button.append(day, number);
     button.addEventListener("click", () => selectDate(date, button));
     dateStrip.append(button);
-    if (index === 0) selectDate(date, button);
+    return button;
   });
+  selectDate(dates[0], dateButtons[0]);
 }
 
-function selectDate(date, selectedButton) {
+function selectDate(date, button) {
   selectedDate = new Date(date);
-  selectedDateInput.value = localDateValue(selectedDate);
-  $("#chosen-date").textContent = formatDate(selectedDate, { weekday: "long", day: "numeric", month: "long" });
-  dateStrip.querySelectorAll(".date-option").forEach((button) => {
-    const active = button === selectedButton;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
+  selectedDateButton = button;
+  $("#service-date").value = localDateValue(selectedDate);
+  $("#service-heading").textContent = formatDate(selectedDate, { weekday: "long", day: "numeric", month: "long" }).toUpperCase();
+  $("#service-summary").textContent = formatDate(selectedDate, { weekday: "short", day: "numeric", month: "short" });
+  dateButtons.forEach((dateButton) => {
+    const active = dateButton === selectedDateButton;
+    dateButton.classList.toggle("active", active);
+    dateButton.setAttribute("aria-pressed", String(active));
   });
-  selectedTable = null;
   availability.clear();
+  selectedTable = null;
+  submitted = false;
+  $("#booking-panel").classList.remove("panel-open");
   bookingForm.hidden = true;
-  $("#selection-placeholder").hidden = false;
+  $("#panel-empty").hidden = false;
+  clearFormMessages();
   renderTables();
-  clearMessages();
-  loadAvailability();
+  void loadAvailability();
 }
 
-function normalizeTableAvailability(item) {
+function normalizeTable(item) {
   if (!item || typeof item !== "object") return null;
-  const table = tables.find((candidate) => candidate.id === item.id);
+  const id = String(item.table_id || "");
   const capacity = Number(item.capacity);
-  const occupiedSeats = Number(item.occupiedSeats);
-  const remainingSeats = Number(item.remainingSeats);
+  const occupiedSeats = Number(item.occupied_seats);
+  const remainingSeats = Number(item.remaining_seats);
+  const mapX = Number(item.map_x);
+  const mapY = Number(item.map_y);
+  const instagramHandles = item.instagram_handles;
+  const priceMin = Number(item.price_min);
+  const priceMax = Number(item.price_max);
   if (
-    !table ||
+    !/^T\d{2}$/.test(id) ||
     !Number.isInteger(capacity) || capacity < 1 ||
     !Number.isInteger(occupiedSeats) || occupiedSeats < 0 ||
-    !Number.isInteger(remainingSeats) || remainingSeats < 0 ||
-    occupiedSeats + remainingSeats !== capacity ||
-    !Array.isArray(item.instagramHandles) ||
-    item.instagramHandles.length > occupiedSeats ||
-    item.instagramHandles.some((handle) => typeof handle !== "string" || !/^@?[A-Za-z0-9._]{1,30}$/.test(handle))
-  ) {
-    return null;
-  }
+    !Number.isInteger(remainingSeats) || remainingSeats !== Math.max(capacity - occupiedSeats, 0) ||
+    !Number.isFinite(mapX) || mapX < 0 || mapX > 100 ||
+    !Number.isFinite(mapY) || mapY < 0 || mapY > 100 ||
+    !Number.isFinite(priceMin) || priceMin < 0 ||
+    !Number.isFinite(priceMax) || priceMax < priceMin ||
+    !Array.isArray(instagramHandles) ||
+    instagramHandles.some((handle) => typeof handle !== "string" || !/^@?[A-Za-z0-9._]{1,30}$/.test(handle))
+  ) return null;
   return {
-    ...table,
+    id,
+    name: String(item.display_name || id),
+    category: String(item.category || "Table"),
     capacity,
     occupiedSeats,
     remainingSeats,
-    instagramHandles: item.instagramHandles
+    mapX,
+    mapY,
+    priceMin,
+    priceMax,
+    instagramHandles
   };
 }
 
 function renderTables() {
+  floorplan.querySelectorAll(".table-marker").forEach((marker) => marker.remove());
   const fragment = document.createDocumentFragment();
-  tables.forEach((table) => {
-    const data = availability.get(table.id);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "table-marker";
-    button.style.left = `${table.x}%`;
-    button.style.top = `${table.y}%`;
-    button.dataset.tableId = table.id;
-    button.disabled = !data;
-    button.setAttribute("aria-pressed", String(selectedTable?.id === table.id));
-    if (data) {
-      button.classList.toggle("full", data.remainingSeats === 0);
-      button.classList.toggle("selected", selectedTable?.id === table.id);
-      button.setAttribute(
-        "aria-label",
-        `${table.name}, ${data.remainingSeats} place${data.remainingSeats > 1 ? "s" : ""} disponible${data.remainingSeats > 1 ? "s" : ""}. Sélectionner`
-      );
-      button.title = `${table.name} · ${data.remainingSeats}/${data.capacity} places disponibles`;
-      button.innerHTML = `${table.id}<small>${data.remainingSeats}/${data.capacity} places</small>`;
-    } else {
-      button.setAttribute("aria-label", `${table.name}, disponibilité inconnue`);
-      button.innerHTML = `${table.id}<small>—</small>`;
-    }
-    button.addEventListener("click", () => {
-      const current = availability.get(table.id);
-      if (current) selectTable(current);
-    });
-    fragment.append(button);
+  const categoryNames = new Set();
+  const sortedTables = [...availability.values()].sort((a, b) => a.id.localeCompare(b.id));
+
+  sortedTables.forEach((table) => {
+    categoryNames.add(table.category);
+    const marker = document.createElement("button");
+    marker.type = "button";
+    marker.className = "table-marker";
+    marker.style.left = `${table.mapX}%`;
+    marker.style.top = `${table.mapY}%`;
+    marker.style.setProperty("--zone", categoryColors[table.category] || "#68756a");
+    marker.dataset.tableId = table.id;
+    marker.disabled = table.remainingSeats === 0;
+    marker.classList.toggle("full", table.remainingSeats === 0);
+    marker.classList.toggle("selected", selectedTable?.id === table.id);
+    marker.setAttribute("aria-pressed", String(selectedTable?.id === table.id));
+    marker.setAttribute(
+      "aria-label",
+      `${table.name}, ${table.remainingSeats} place${table.remainingSeats > 1 ? "s" : ""} disponible${table.remainingSeats > 1 ? "s" : ""}`
+    );
+    marker.title = `${table.name} · ${table.remainingSeats}/${table.capacity} places · ${priceText(table)}`;
+    marker.innerHTML = `${table.id}<small>${table.remainingSeats}/${table.capacity}</small>`;
+    marker.addEventListener("click", () => selectTable(table));
+    fragment.append(marker);
   });
-  floorplan.querySelectorAll(".table-marker").forEach((button) => button.remove());
   floorplan.append(fragment);
+  renderCategoryLegend([...categoryNames]);
+}
+
+function priceText(table) {
+  return table.priceMin === table.priceMax
+    ? `${table.priceMin} €`
+    : `${table.priceMin}–${table.priceMax} €`;
+}
+
+function renderCategoryLegend(categories) {
+  const legend = $("#zone-legend");
+  legend.replaceChildren();
+  categories.forEach((category) => {
+    const item = document.createElement("span");
+    const dot = document.createElement("i");
+    dot.style.backgroundColor = categoryColors[category] || "#68756a";
+    item.append(dot, document.createTextNode(category));
+    legend.append(item);
+  });
 }
 
 function renderOccupants(table) {
@@ -170,13 +202,13 @@ function renderOccupants(table) {
   container.replaceChildren();
   const heading = document.createElement("strong");
   heading.className = "occupants-heading";
-  heading.textContent = `${table.occupiedSeats} place${table.occupiedSeats > 1 ? "s" : ""} déjà prise${table.occupiedSeats > 1 ? "s" : ""} · ${table.remainingSeats} restante${table.remainingSeats > 1 ? "s" : ""}`;
+  heading.textContent = `${table.occupiedSeats} place${table.occupiedSeats === 1 ? "" : "s"} prise${table.occupiedSeats === 1 ? "" : "s"} · ${table.remainingSeats} restante${table.remainingSeats === 1 ? "" : "s"}`;
   container.append(heading);
 
   if (table.instagramHandles.length === 0) {
     const empty = document.createElement("p");
     empty.className = "occupants-empty";
-    empty.textContent = "Aucun profil Instagram partagé pour le moment.";
+    empty.textContent = "Soyez le premier à rejoindre cette table.";
     container.append(empty);
     return;
   }
@@ -197,33 +229,8 @@ function renderOccupants(table) {
   container.append(list);
 }
 
-function selectTable(table) {
-  selectedTable = table;
-  floorplan.querySelectorAll(".table-marker").forEach((button) => {
-    const active = button.dataset.tableId === table.id;
-    button.classList.toggle("selected", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  $("#chosen-table-name").textContent = `${table.name} · ${table.zone}`;
-  $("#table-id").value = table.id;
-  $("#table-name").value = table.name;
-  $("#selection-placeholder").hidden = true;
-  bookingForm.hidden = false;
-  renderOccupants(table);
-  renderGuestOptions(table.remainingSeats);
-  $("#submit-button").disabled = table.remainingSeats === 0;
-  clearMessages();
-  if (table.remainingSeats === 0) {
-    $("#form-error").textContent = "Cette table est complète. Consultez ses profils Instagram ou choisissez une autre table.";
-    $("#form-error").hidden = false;
-  }
-  if (window.matchMedia("(max-width: 680px)").matches) {
-    bookingForm.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-}
-
-function renderGuestOptions(remainingSeats, preserveSelection = false) {
-  const previousCount = preserveSelection ? Number(guestCount.value) : 0;
+function renderGuestOptions(remainingSeats, keepCurrent = false) {
+  const previous = keepCurrent ? guestCount.value : "";
   guestCount.replaceChildren();
   const placeholder = document.createElement("option");
   placeholder.value = "";
@@ -232,178 +239,206 @@ function renderGuestOptions(remainingSeats, preserveSelection = false) {
   placeholder.textContent = "Combien serez-vous ?";
   guestCount.append(placeholder);
 
-  for (let count = 1; count <= Math.min(remainingSeats, 12); count += 1) {
+  for (let count = 1; count <= Math.min(remainingSeats, 30); count += 1) {
     const option = document.createElement("option");
     option.value = String(count);
     option.textContent = `${count} personne${count > 1 ? "s" : ""}`;
     guestCount.append(option);
   }
-  if (previousCount > 0 && previousCount <= remainingSeats) {
-    guestCount.value = String(previousCount);
-  } else if (previousCount > remainingSeats) {
-    $("#form-error").textContent = "Le nombre de personnes choisi dépasse les places restantes. Ajustez-le pour continuer.";
+  if (previous && Number(previous) <= remainingSeats) guestCount.value = previous;
+  guestCount.disabled = remainingSeats < 1;
+}
+
+function selectTable(table) {
+  selectedTable = table;
+  submitted = false;
+  $("#selected-table-number").textContent = table.id;
+  $("#selected-table-name").textContent = table.name;
+  $("#selected-table-capacity").textContent = `${table.remainingSeats} place${table.remainingSeats === 1 ? "" : "s"} disponible${table.remainingSeats === 1 ? "" : "s"} sur ${table.capacity}`;
+  $("#selected-table-price").textContent = `${table.category} · ${priceText(table)}`;
+  $("#table-id").value = table.id;
+  $("#availability-pill").textContent = table.remainingSeats > 0 ? "Disponible" : "Complet";
+  $("#availability-pill").classList.toggle("full", table.remainingSeats === 0);
+  renderOccupants(table);
+  renderGuestOptions(table.remainingSeats);
+  $("#panel-empty").hidden = true;
+  bookingForm.hidden = false;
+  $("#save-booking").disabled = table.remainingSeats === 0;
+  clearFormMessages();
+  renderTables();
+  if (window.matchMedia("(max-width: 820px)").matches) {
+    $("#booking-panel").classList.add("panel-open");
+  }
+  if (table.remainingSeats === 0) {
+    $("#form-error").textContent = "Cette table est complète. Choisissez une autre table pour continuer.";
     $("#form-error").hidden = false;
   }
-  guestCount.disabled = remainingSeats === 0;
+}
+
+async function supabaseRequest(path, body, signal) {
+  const response = await fetch(`${supabaseConfig.restUrl}${path}`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      apikey: supabaseConfig.publishableKey,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "Cache-Control": "no-cache"
+    },
+    body: JSON.stringify(body),
+    signal
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(payload?.message || payload?.details || "Le service de réservation est indisponible.");
+    error.code = payload?.code;
+    error.status = response.status;
+    throw error;
+  }
+  return payload;
 }
 
 async function loadAvailability() {
-  if (availabilityRequest) availabilityRequest.abort();
-  if (!apiEndpoint) {
-    availability.clear();
-    selectedTable = null;
-    bookingForm.hidden = true;
-    $("#selection-placeholder").hidden = false;
-    renderTables();
-    setAvailabilityMessage("La connexion à la base de données sera activée dès que sa configuration nous sera transmise.", "error");
-    return;
-  }
-
-  const requestedDate = selectedDateInput.value;
+  availabilityRequest?.abort();
   const controller = new AbortController();
   availabilityRequest = controller;
-  setAvailabilityMessage("Actualisation des disponibilités…");
-  try {
-    const url = new URL(apiEndpoint, window.location.href);
-    url.searchParams.set("date", requestedDate);
-    const response = await fetch(url, {
-      method: "GET",
-      cache: "no-store",
-      headers: { Accept: "application/json", "Cache-Control": "no-cache" },
-      signal: controller.signal
-    });
-    if (!response.ok) throw new Error("Les disponibilités ne sont pas accessibles pour le moment.");
-    const payload = await response.json();
-    if (requestedDate !== selectedDateInput.value) return;
-    if (!payload || !Array.isArray(payload.tables)) {
-      throw new Error("La réponse du service de réservation est invalide.");
-    }
+  $("#plan-loading").hidden = false;
+  setConnectionStatus(true, "Actualisation…");
 
-    const updatedAvailability = new Map();
-    payload.tables.forEach((item) => {
-      const normalized = normalizeTableAvailability(item);
-      if (normalized) updatedAvailability.set(normalized.id, normalized);
+  try {
+    const rows = await supabaseRequest("rpc/get_customer_table_availability", {
+      p_service_date: $("#service-date").value
+    }, controller.signal);
+    if (!Array.isArray(rows)) throw new Error("La réponse des disponibilités est invalide.");
+
+    const updated = new Map();
+    rows.forEach((row) => {
+      const table = normalizeTable(row);
+      if (!table || updated.has(table.id)) throw new Error("Les données des tables reçues sont incomplètes.");
+      updated.set(table.id, table);
     });
-    if (updatedAvailability.size !== tables.length) {
-      throw new Error("Les disponibilités reçues sont incomplètes. Réessayez plus tard.");
-    }
+
     availability.clear();
-    updatedAvailability.forEach((value, key) => availability.set(key, value));
+    updated.forEach((table, id) => availability.set(id, table));
     if (selectedTable) {
       selectedTable = availability.get(selectedTable.id) || null;
       if (selectedTable) {
         renderOccupants(selectedTable);
-        $("#form-error").hidden = true;
-        $("#form-error").textContent = "";
+        $("#selected-table-capacity").textContent = `${selectedTable.remainingSeats} place${selectedTable.remainingSeats === 1 ? "" : "s"} disponible${selectedTable.remainingSeats === 1 ? "" : "s"} sur ${selectedTable.capacity}`;
+        $("#availability-pill").textContent = selectedTable.remainingSeats > 0 ? "Disponible" : "Complet";
+        $("#availability-pill").classList.toggle("full", selectedTable.remainingSeats === 0);
         renderGuestOptions(selectedTable.remainingSeats, true);
-        $("#submit-button").disabled = selectedTable.remainingSeats === 0;
-        if (selectedTable.remainingSeats === 0) {
-          $("#form-error").textContent = "Cette table est maintenant complète. Choisissez une autre table.";
-          $("#form-error").hidden = false;
-        }
+        $("#save-booking").disabled = submitted || selectedTable.remainingSeats === 0;
       } else {
         bookingForm.hidden = true;
-        $("#selection-placeholder").hidden = false;
+        $("#panel-empty").hidden = false;
       }
     }
+
     renderTables();
-    const openTables = [...availability.values()].filter((table) => table.remainingSeats > 0).length;
-    tableCount.textContent = `${openTables} table${openTables > 1 ? "s" : ""} avec des places`;
-    setAvailabilityMessage("Disponibilités actualisées à l’instant.", "online");
+    const openTables = [...availability.values()].filter((table) => table.remainingSeats > 0);
+    const availableSeats = openTables.reduce((sum, table) => sum + table.remainingSeats, 0);
+    $("#available-tables").textContent = String(openTables.length);
+    $("#available-seats").textContent = String(availableSeats);
+    $("#available-count").textContent = String(openTables.length);
+    $("#availability-caption").textContent = formatDate(selectedDate, { weekday: "long", day: "numeric", month: "long" });
+    $("#plan-loading").hidden = true;
+    setError(rows.length ? "" : "Aucune table n’est encore configurée dans l’inventaire. Ajoutez vos tables au moyen du script SQL.");
+    setConnectionStatus(true, "Service actif");
   } catch (error) {
     if (error.name === "AbortError") return;
     availability.clear();
     selectedTable = null;
     bookingForm.hidden = true;
-    $("#selection-placeholder").hidden = false;
+    $("#panel-empty").hidden = false;
     renderTables();
-    tableCount.textContent = "—";
-    setAvailabilityMessage(error.message || "Impossible de charger les disponibilités. Réessayez.", "error");
+    $("#available-tables").textContent = "—";
+    $("#available-seats").textContent = "—";
+    $("#available-count").textContent = "—";
+    $("#plan-loading").hidden = true;
+    setError(error.message || "Impossible de charger les disponibilités. Réessayez.");
+    setConnectionStatus(false, "Base de données indisponible");
   } finally {
     if (availabilityRequest === controller) availabilityRequest = null;
   }
 }
 
-$("#change-table").addEventListener("click", () => {
-  floorplan.scrollIntoView({ behavior: "smooth", block: "center" });
-  floorplan.querySelector(`[data-table-id="${selectedTable?.id}"]`)?.focus();
-});
+function showBookingError(message) {
+  $("#form-error").textContent = message;
+  $("#form-error").hidden = false;
+  $("#save-status").hidden = true;
+}
 
 bookingForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  clearMessages();
+  clearFormMessages();
   if (!bookingForm.reportValidity()) return;
-
-  if (!apiEndpoint || !selectedTable || !selectedDate) {
-    $("#form-error").textContent = "La réservation n’a pas pu être envoyée. Vérifiez la disponibilité de la table.";
-    $("#form-error").hidden = false;
+  if (!selectedTable || !selectedDate || submitted) {
+    showBookingError("Sélectionnez une table disponible avant de confirmer.");
     return;
   }
 
-  const submitButton = $("#submit-button");
+  const submitButton = $("#save-booking");
   submitButton.disabled = true;
-  submitButton.textContent = "Envoi de votre demande…";
-  let submitted = false;
+  submitButton.textContent = "Enregistrement…";
   try {
-    const response = await fetch(apiEndpoint, {
-      method: "POST",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json", Accept: "application/json", "Cache-Control": "no-cache" },
-      body: JSON.stringify({
-        ...Object.fromEntries(new FormData(bookingForm)),
-        guests: Number(guestCount.value),
-        instagram: $("#guest-instagram").value.trim().replace(/^@/, "")
-      })
+    await supabaseRequest("rpc/create_customer_reservation", {
+      p_service_date: localDateValue(selectedDate),
+      p_table_id: selectedTable.id,
+      p_guests: Number(guestCount.value),
+      p_full_name: $("#guest-name").value.trim(),
+      p_instagram_handle: $("#guest-instagram").value.trim().replace(/^@/, ""),
+      p_email: $("#guest-email").value.trim(),
+      p_phone: $("#guest-phone").value.trim(),
+      p_message: $("#guest-message").value.trim() || null
     });
-    if (!response.ok) {
-      throw new Error(response.status === 409
-        ? "Cette table vient d’être complète. Choisissez une autre table ou une autre date."
-        : "La demande n’a pas pu être enregistrée. Réessayez dans quelques instants.");
-    }
     submitted = true;
-    $("#form-success").textContent = "Votre demande a bien été enregistrée. Notre équipe vous contactera pour la confirmer.";
-    $("#form-success").hidden = false;
+    $("#save-status").textContent = "Votre réservation est enregistrée. Notre équipe vous contactera pour la confirmer.";
+    $("#save-status").hidden = false;
+    $("#guest-name").value = "";
+    $("#guest-instagram").value = "";
+    $("#guest-email").value = "";
+    $("#guest-phone").value = "";
+    $("#guest-message").value = "";
     await loadAvailability();
   } catch (error) {
-    $("#form-error").textContent = error instanceof TypeError
-      ? "Le service est momentanément indisponible. Réessayez plus tard."
-      : error.message || "Le service est momentanément indisponible. Réessayez plus tard.";
-    $("#form-error").hidden = false;
-    if (error.message.includes("complète")) await loadAvailability();
+    const message = error.message.toLowerCase().includes("table_full")
+      ? "Cette table vient d’être complète. Choisissez une autre table ou réduisez le nombre de personnes."
+      : error.message || "La réservation n’a pas pu être enregistrée. Réessayez.";
+    showBookingError(message);
+    if (error.message.toLowerCase().includes("table_full")) await loadAvailability();
   } finally {
-    submitButton.disabled = submitted || !selectedTable;
+    submitButton.disabled = submitted || !selectedTable || selectedTable.remainingSeats === 0;
     submitButton.innerHTML = submitted
-      ? "Demande envoyée <span aria-hidden=\"true\">✓</span>"
-      : 'Rejoindre cette table <span aria-hidden="true">↗</span>';
+      ? "Réservation enregistrée <span>✓</span>"
+      : 'Confirmer la réservation <span>→</span>';
   }
 });
 
-$("#menu-toggle").addEventListener("click", (event) => {
-  const button = event.currentTarget;
-  const expanded = button.getAttribute("aria-expanded") === "true";
-  button.setAttribute("aria-expanded", String(!expanded));
-  button.setAttribute("aria-label", expanded ? "Ouvrir le menu" : "Fermer le menu");
-  $(".site-nav").classList.toggle("open", !expanded);
+$("#date-prev").addEventListener("click", () => {
+  const index = dateButtons.indexOf(selectedDateButton);
+  if (index > 0) dateButtons[index - 1].click();
 });
 
-$(".site-nav").addEventListener("click", (event) => {
-  if (event.target.closest("a")) {
-    $(".site-nav").classList.remove("open");
-    $("#menu-toggle").setAttribute("aria-expanded", "false");
-  }
+$("#date-next").addEventListener("click", () => {
+  const index = dateButtons.indexOf(selectedDateButton);
+  if (index < dateButtons.length - 1) dateButtons[index + 1].click();
 });
+
+$("#today-button").addEventListener("click", () => dateButtons[0]?.click());
+$("#close-panel").addEventListener("click", () => $("#booking-panel").classList.remove("panel-open"));
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     clearInterval(refreshTimer);
     availabilityRequest?.abort();
   } else {
-    loadAvailability();
-    refreshTimer = setInterval(loadAvailability, 15000);
+    void loadAvailability();
+    refreshTimer = setInterval(() => void loadAvailability(), 15000);
   }
 });
 
-$("#current-year").textContent = String(new Date().getFullYear());
+$("#current-year")?.replaceChildren(document.createTextNode(String(new Date().getFullYear())));
 renderDates();
 renderTables();
-refreshTimer = setInterval(loadAvailability, 15000);
+refreshTimer = setInterval(() => void loadAvailability(), 15000);
