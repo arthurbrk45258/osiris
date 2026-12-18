@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101311">
+    <meta name="description" content="Choisissez votre table et envoyez une demande de réservation à l’équipe Osiris.">
+    <title>Osiris — Réserver une table</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="Osiris, accueil">
+        <span class="brand-mark" aria-hidden="true">O<span>.</span></span>
+        <span class="brand-name">OSIRIS<small>PARIS · RÉSERVATIONS</small></span>
+      </a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <a href="#experience">L’expérience</a>
+        <a href="#plan">Le plan de salle</a>
+        <a class="nav-cta" href="#reservation">Réserver <span aria-hidden="true">↗</span></a>
+      </nav>
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false">☰</button>
+    </header>
+
+    <main>
+      <section class="hero" id="experience">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="live-dot"></span> L’EXPÉRIENCE OSIRIS · PARIS</p>
+          <h1>Une nuit<br>à votre <em>mesure.</em></h1>
+          <p class="hero-intro">Le meilleur de la nuit parisienne commence par une belle table. Choisissez votre espace, nous nous occupons du reste.</p>
+          <a class="text-link" href="#reservation">Découvrir les tables <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="hero-art" aria-label="Ambiance nocturne aux lumières dorées">
+          <div class="art-glow"></div>
+          <div class="art-ring ring-one"></div>
+          <div class="art-ring ring-two"></div>
+          <div class="art-orb"></div>
+          <div class="art-line"></div>
+          <div class="art-caption"><span>01</span><span>THE NIGHT IS YOURS</span><span>PARIS, FRANCE</span></div>
+          <div class="hero-stamp"><span>O</span><small>EST. PARIS</small></div>
+        </div>
+        <div class="hero-bottom">
+          <span>VENDREDI & SAMEDI · 23H — 05H</span>
+          <span class="scroll-cue">DÉFILER <i></i></span>
+        </div>
+      </section>
+
+      <section class="booking-section" id="reservation">
+        <div class="section-intro">
+          <p class="eyebrow">VOTRE SOIRÉE, VOTRE ESPACE</p>
+          <h2>Choisissez votre table<span class="heading-period">.</span></h2>
+          <p>Sélectionnez une date puis une table sur le plan. Votre demande sera confirmée par notre équipe.</p>
+        </div>
+
+        <div class="booking-layout">
+          <section class="floor-card" id="plan" aria-labelledby="plan-title">
+            <div class="card-heading">
+              <div>
+                <p class="eyebrow">LA SALLE</p>
+                <h3 id="plan-title">Plan de la boîte</h3>
+              </div>
+              <span class="room-status"><i></i> Choisissez votre table</span>
+            </div>
+            <div class="date-area">
+              <div class="date-heading"><span>CHOISIR UNE DATE</span><span id="month-label"></span></div>
+              <div class="date-strip" id="date-strip" role="group" aria-label="Dates disponibles"></div>
+            </div>
+            <div class="floor-meta">
+              <div><h4>Disposition des tables</h4><span>Salle principale · Sous réserve de confirmation</span></div>
+              <div class="legend" aria-label="Légende du plan">
+                <span><i class="legend-table"></i>Table</span>
+                <span><i class="legend-picked"></i>Votre choix</span>
+              </div>
+            </div>
+            <div class="floorplan-wrap">
+              <div class="floorplan" id="floorplan" role="group" aria-label="Sélectionner une table">
+                <div class="room-outline"></div>
+                <div class="floor-label dj-label">DJ BOOTH</div>
+                <div class="floor-label bar-label">BAR</div>
+                <div class="dancefloor">DANCE<br>FLOOR</div>
+                <div class="floor-label vip-label">ESPACE VIP</div>
+                <div class="floor-door">ENTRÉE</div>
+              </div>
+            </div>
+            <div class="floor-footer">
+              <span><i class="gold-dot"></i>Choix soumis à validation par notre équipe.</span>
+              <span id="table-count">12 tables</span>
+            </div>
+          </section>
+
+          <aside class="booking-card" aria-labelledby="booking-title">
+            <div class="card-heading">
+              <div><p class="eyebrow">VOTRE DEMANDE</p><h3 id="booking-title">Les détails</h3></div>
+              <span class="step-badge">01 <i>/ 02</i></span>
+            </div>
+
+            <div class="selection-placeholder" id="selection-placeholder">
+              <div class="selection-illustration"><span>✦</span><div>O</div></div>
+              <h4>Votre table vous attend.</h4>
+              <p>Choisissez une table sur le plan pour commencer votre demande de réservation.</p>
+              <div class="confirmation-note"><span>✧</span> Votre demande sera confirmée par notre équipe.</div>
+            </div>
+
+            <form class="booking-form" id="booking-form" data-endpoint="" hidden>
+              <div class="chosen-table">
+                <span class="chosen-icon">O</span>
+                <span><small>VOTRE SÉLECTION</small><strong id="chosen-table-name">Table 01</strong><small id="chosen-date"></small></span>
+                <button class="change-table" type="button" id="change-table">Modifier</button>
+              </div>
+              <input type="hidden" name="tableId" id="table-id" required>
+              <input type="hidden" name="tableName" id="table-name">
+              <input type="hidden" name="date" id="service-date" required>
+
+              <label for="guest-count">Nombre de personnes</label>
+              <div class="input-shell select-shell"><span class="input-icon" aria-hidden="true">♙</span>
+                <select id="guest-count" name="guests" required>
+                  <option value="" selected disabled>Combien serez-vous ?</option>
+                  <option value="2">2 personnes</option>
+                  <option value="4">4 personnes</option>
+                  <option value="6">6 personnes</option>
+                  <option value="8">8 personnes</option>
+                  <option value="10">10 personnes</option>
+                  <option value="12">12 personnes ou plus</option>
+                </select>
+              </div>
+              <div class="form-divider"><span>VOS COORDONNÉES</span></div>
+              <label for="guest-name">Nom complet</label>
+              <div class="input-shell"><span class="input-icon" aria-hidden="true">◇</span><input id="guest-name" name="name" type="text" autocomplete="name" placeholder="Votre nom" maxlength="70" required></div>
+              <div class="field-row">
+                <div>
+                  <label for="guest-email">E-mail</label>
+                  <div class="input-shell"><span class="input-icon" aria-hidden="true">✉</span><input id="guest-email" name="email" type="email" autocomplete="email" placeholder="nom@exemple.fr" maxlength="254" required></div>
+                </div>
+                <div>
+                  <label for="guest-phone">Téléphone</label>
+                  <div class="input-shell"><span class="input-icon" aria-hidden="true">⌕</span><input id="guest-phone" name="phone" type="tel" autocomplete="tel" placeholder="+33 6 00 00 00 00" maxlength="30" required></div>
+                </div>
+              </div>
+              <label for="guest-message">Un détail à partager <span class="optional">(facultatif)</span></label>
+              <textarea id="guest-message" name="message" rows="2" maxlength="500" placeholder="Occasion spéciale, préférence…"></textarea>
+              <p class="form-error" id="form-error" role="alert" aria-live="assertive" hidden></p>
+              <p class="form-success" id="form-success" role="status" aria-live="polite" hidden></p>
+              <button class="submit-button" type="submit" id="submit-button">Envoyer ma demande <span aria-hidden="true">↗</span></button>
+              <p class="form-legal">En envoyant ce formulaire, vous demandez une réservation. Elle ne sera définitive qu’après confirmation de notre équipe.</p>
+            </form>
+
+            <div class="card-foot"><span>✧</span> Réservation · Confirmation par notre équipe</div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="closing-note">
+        <span class="closing-star">✳</span>
+        <p>Une adresse. Une ambiance. <em>Votre nuit.</em></p>
+        <span class="closing-location">OSIRIS · PARIS</span>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <a class="footer-brand" href="#"><span class="brand-mark" aria-hidden="true">O<span>.</span></span><span class="brand-name">OSIRIS<small>PARIS · RÉSERVATIONS</small></span></a>
+      <span>© <span id="current-year"></span> OSIRIS PARIS</span>
+      <a href="#reservation">RÉSERVER UNE TABLE <span aria-hidden="true">↗</span></a>
+    </footer>
+  </body>
+</html>
