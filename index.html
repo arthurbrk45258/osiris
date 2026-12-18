@@ -96,11 +96,11 @@
             </div>
             <div class="floorplan-wrap">
               <div class="floorplan" id="floorplan" aria-label="Plan interactif des tables">
-                <div class="floor-label label-dj">DJ BOOTH</div>
-                <div class="floor-label label-bar">BAR</div>
-                <div class="floor-label label-dance">PISTE DE DANSE</div>
-                <div class="floor-label label-vip">ESPACE VIP</div>
-                <div class="floor-door">ENTRÉE</div>
+                <svg class="room-map" viewBox="0 0 420 590" role="presentation" aria-hidden="true">
+                  <path d="M210 111 H310 V1 C364 -4 420 20 420 76 V278 L399 280 V418 L382 432 C405 454 393 493 368 510 L325 532 L300 550 V589 H158 V550 L120 530 C84 550 45 527 39 493 C34 470 47 448 58 436 L42 418 H1 V240 H210 Z"/>
+                  <path d="M210 111 V0 M210 111 H253 M282 111 H310 M55 270 V420 M365 432 V515"/>
+                  <ellipse cx="249" cy="337" rx="54" ry="43"/>
+                </svg>
               </div>
               <div class="plan-loading" id="plan-loading" role="status">Chargement des disponibilités…</div>
             </div>
@@ -130,8 +130,8 @@
               <input type="hidden" name="date" id="service-date">
 
               <label for="guest-count">Nombre de personnes</label>
-              <div class="input-wrap select-wrap"><span class="field-icon">♙</span>
-                <select id="guest-count" name="guests" required disabled><option value="">Choisir une table</option></select>
+              <div class="input-wrap"><span class="field-icon">♙</span>
+                <input id="guest-count" name="guests" type="number" min="1" step="1" placeholder="Combien serez-vous ?" required disabled>
               </div>
               <div class="group-title">Vos coordonnées</div>
               <label for="guest-name">Nom complet</label>

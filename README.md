@@ -5,8 +5,9 @@ Interface client dans le thème de l’espace équipe Osiris : tables, places re
 ## Configuration Supabase
 
 1. Dans Supabase → **SQL Editor**, exécuter [`supabase/schema.sql`](supabase/schema.sql).
-2. Le script crée 30 lignes d’inventaire désactivées (`T01` à `T30`) : les catégories, capacités et tarifs réels doivent être renseignés avant de publier des disponibilités. Activez chaque table uniquement après avoir configuré ces valeurs. Les capacités sont les valeurs exactes de chaque table, pas les fourchettes indicatives.
-3. Configurez les tables en remplaçant les exemples par la répartition réellement souhaitée. Exemple pour une table :
+2. Si le premier script a déjà été exécuté, exécuter [`supabase/update-floorplan.sql`](supabase/update-floorplan.sql) pour appliquer le plan, créer `T31`, régler les capacités et ajouter les tables Carré sans limite de capacité globale. Pour une nouvelle base, exécuter plutôt [`supabase/schema.sql`](supabase/schema.sql), qui inclut directement ces changements.
+3. Le plan comporte 31 tables. Les capacités utilisées sont les minimums indiqués pour chaque catégorie afin d’éviter la surréservation : Ultra 15, Royal 15, Mini Royal 10, Piste/Estrade 12, VIP 10 et Rotonde 10. Les Carré sont configurés sans quota global de places; le nombre de personnes demandé par réservation reste un entier positif.
+4. Vous pouvez ajuster les capacités, prix et positions individuellement. Exemple pour une table :
 
    ```sql
    update public.customer_tables
@@ -21,8 +22,8 @@ Interface client dans le thème de l’espace équipe Osiris : tables, places re
    where table_id = 'T01';
    ```
 
-   Catégories permises : `Ultra`, `Royal`, `Mini Royal`, `Piste / Estrade`, `VIP`, `Rotonde`, `Carré`. Tarifs et capacités sont propres à chaque table; ajustez aussi `map_x`/`map_y` (0–100) pour leur position sur le plan. Les 30 lignes initiales sont des emplacements neutres : aucune catégorie ou capacité n’a été inventée.
-4. Les fonctions publiques `get_customer_table_availability` et `create_customer_reservation` sont les seules opérations ouvertes aux visiteurs. Le script n’accorde aucune lecture publique directe des coordonnées personnelles. Par défaut, aucun utilisateur Auth ne peut consulter les réservations. Pour autoriser un employé, ajoutez explicitement son UUID à la liste blanche depuis le SQL Editor :
+   Catégories permises : `Ultra`, `Royal`, `Mini Royal`, `Piste / Estrade`, `VIP`, `Rotonde`, `Carré`. `unlimited_capacity` doit être activé et `capacity` laissée à `NULL` pour une table sans limite; `map_x`/`map_y` positionnent la table sur le plan (0–100).
+5. Les fonctions publiques `get_customer_table_availability` et `create_customer_reservation` sont les seules opérations ouvertes aux visiteurs. Le script n’accorde aucune lecture publique directe des coordonnées personnelles. Par défaut, aucun utilisateur Auth ne peut consulter les réservations. Pour autoriser un employé, ajoutez explicitement son UUID à la liste blanche depuis le SQL Editor :
 
    ```sql
    insert into public.customer_reservation_staff (user_id)

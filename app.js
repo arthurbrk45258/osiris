@@ -7,13 +7,13 @@ const bookingForm = $("#booking-form");
 const guestCount = $("#guest-count");
 const availability = new Map();
 const categoryColors = {
-  Ultra: "#8e754a",
-  Royal: "#806b9c",
-  "Mini Royal": "#877451",
-  "Piste / Estrade": "#596d82",
-  VIP: "#956f4e",
-  Rotonde: "#607c68",
-  Carré: "#69716b"
+  Ultra: "#d62828",
+  Royal: "#741bb9",
+  "Mini Royal": "#e5dc00",
+  "Piste / Estrade": "#315ad1",
+  VIP: "#171717",
+  Rotonde: "#78bd45",
+  Carré: "#ef9346"
 };
 let selectedDate;
 let selectedTable;
@@ -112,9 +112,10 @@ function selectDate(date, button) {
 function normalizeTable(item) {
   if (!item || typeof item !== "object") return null;
   const id = String(item.table_id || "");
+  const unlimitedCapacity = item.unlimited_capacity === true;
   const capacity = Number(item.capacity);
   const occupiedSeats = Number(item.occupied_seats);
-  const remainingSeats = Number(item.remaining_seats);
+  const remainingSeats = item.remaining_seats === null ? null : Number(item.remaining_seats);
   const mapX = Number(item.map_x);
   const mapY = Number(item.map_y);
   const instagramHandles = item.instagram_handles;
@@ -122,9 +123,10 @@ function normalizeTable(item) {
   const priceMax = Number(item.price_max);
   if (
     !/^T\d{2}$/.test(id) ||
-    !Number.isInteger(capacity) || capacity < 1 ||
+    (unlimitedCapacity ? item.capacity !== null || item.remaining_seats !== null : !Number.isInteger(capacity) || capacity < 1) ||
     !Number.isInteger(occupiedSeats) || occupiedSeats < 0 ||
-    !Number.isInteger(remainingSeats) || remainingSeats !== Math.max(capacity - occupiedSeats, 0) ||
+    (!unlimitedCapacity && (!Number.isInteger(remainingSeats) || remainingSeats !== Math.max(capacity - occupiedSeats, 0))) ||
+    (unlimitedCapacity && remainingSeats !== null) ||
     !Number.isFinite(mapX) || mapX < 0 || mapX > 100 ||
     !Number.isFinite(mapY) || mapY < 0 || mapY > 100 ||
     !Number.isFinite(priceMin) || priceMin < 0 ||
@@ -136,7 +138,8 @@ function normalizeTable(item) {
     id,
     name: String(item.display_name || id),
     category: String(item.category || "Table"),
-    capacity,
+    capacity: unlimitedCapacity ? null : capacity,
+    unlimitedCapacity,
     occupiedSeats,
     remainingSeats,
     mapX,
@@ -162,16 +165,18 @@ function renderTables() {
     marker.style.top = `${table.mapY}%`;
     marker.style.setProperty("--zone", categoryColors[table.category] || "#68756a");
     marker.dataset.tableId = table.id;
-    marker.disabled = table.remainingSeats === 0;
-    marker.classList.toggle("full", table.remainingSeats === 0);
+    marker.disabled = !table.unlimitedCapacity && table.remainingSeats === 0;
+    marker.classList.toggle("full", !table.unlimitedCapacity && table.remainingSeats === 0);
     marker.classList.toggle("selected", selectedTable?.id === table.id);
     marker.setAttribute("aria-pressed", String(selectedTable?.id === table.id));
     marker.setAttribute(
       "aria-label",
-      `${table.name}, ${table.remainingSeats} place${table.remainingSeats > 1 ? "s" : ""} disponible${table.remainingSeats > 1 ? "s" : ""}`
+      table.unlimitedCapacity
+        ? `${table.name}, capacité sans limite prédéfinie`
+        : `${table.name}, ${table.remainingSeats} place${table.remainingSeats > 1 ? "s" : ""} disponible${table.remainingSeats > 1 ? "s" : ""}`
     );
-    marker.title = `${table.name} · ${table.remainingSeats}/${table.capacity} places · ${priceText(table)}`;
-    marker.innerHTML = `${table.id}<small>${table.remainingSeats}/${table.capacity}</small>`;
+    marker.title = `${table.name} · ${table.unlimitedCapacity ? "capacité libre" : `${table.remainingSeats}/${table.capacity} places`} · ${priceText(table)}`;
+    marker.innerHTML = `${table.id}<small>${table.unlimitedCapacity ? "∞" : table.remainingSeats}</small>`;
     marker.addEventListener("click", () => selectTable(table));
     fragment.append(marker);
   });
@@ -202,7 +207,9 @@ function renderOccupants(table) {
   container.replaceChildren();
   const heading = document.createElement("strong");
   heading.className = "occupants-heading";
-  heading.textContent = `${table.occupiedSeats} place${table.occupiedSeats === 1 ? "" : "s"} prise${table.occupiedSeats === 1 ? "" : "s"} · ${table.remainingSeats} restante${table.remainingSeats === 1 ? "" : "s"}`;
+  heading.textContent = table.unlimitedCapacity
+    ? `${table.occupiedSeats} place${table.occupiedSeats === 1 ? "" : "s"} déjà réservée${table.occupiedSeats === 1 ? "" : "s"} · capacité sans limite prédéfinie`
+    : `${table.occupiedSeats} place${table.occupiedSeats === 1 ? "" : "s"} prise${table.occupiedSeats === 1 ? "" : "s"} · ${table.remainingSeats} restante${table.remainingSeats === 1 ? "" : "s"}`;
   container.append(heading);
 
   if (table.instagramHandles.length === 0) {
@@ -229,24 +236,18 @@ function renderOccupants(table) {
   container.append(list);
 }
 
-function renderGuestOptions(remainingSeats, keepCurrent = false) {
-  const previous = keepCurrent ? guestCount.value : "";
-  guestCount.replaceChildren();
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.disabled = true;
-  placeholder.selected = true;
-  placeholder.textContent = "Combien serez-vous ?";
-  guestCount.append(placeholder);
-
-  for (let count = 1; count <= Math.min(remainingSeats, 30); count += 1) {
-    const option = document.createElement("option");
-    option.value = String(count);
-    option.textContent = `${count} personne${count > 1 ? "s" : ""}`;
-    guestCount.append(option);
+function configureGuestCount(table, keepCurrent = false) {
+  const previous = keepCurrent ? guestCount.value : "1";
+  guestCount.min = "1";
+  if (table.unlimitedCapacity) {
+    guestCount.removeAttribute("max");
+  } else {
+    guestCount.max = String(table.remainingSeats);
   }
-  if (previous && Number(previous) <= remainingSeats) guestCount.value = previous;
-  guestCount.disabled = remainingSeats < 1;
+  guestCount.disabled = !table.unlimitedCapacity && table.remainingSeats < 1;
+  guestCount.value = previous && (table.unlimitedCapacity || Number(previous) <= table.remainingSeats)
+    ? previous
+    : "1";
 }
 
 function selectTable(table) {
@@ -254,16 +255,19 @@ function selectTable(table) {
   submitted = false;
   $("#selected-table-number").textContent = table.id;
   $("#selected-table-name").textContent = table.name;
-  $("#selected-table-capacity").textContent = `${table.remainingSeats} place${table.remainingSeats === 1 ? "" : "s"} disponible${table.remainingSeats === 1 ? "" : "s"} sur ${table.capacity}`;
+  $("#selected-table-capacity").textContent = table.unlimitedCapacity
+    ? "Capacité sans limite prédéfinie"
+    : `${table.remainingSeats} place${table.remainingSeats === 1 ? "" : "s"} disponible${table.remainingSeats === 1 ? "" : "s"} sur ${table.capacity}`;
   $("#selected-table-price").textContent = `${table.category} · ${priceText(table)}`;
   $("#table-id").value = table.id;
-  $("#availability-pill").textContent = table.remainingSeats > 0 ? "Disponible" : "Complet";
-  $("#availability-pill").classList.toggle("full", table.remainingSeats === 0);
+  const tableIsFull = !table.unlimitedCapacity && table.remainingSeats === 0;
+  $("#availability-pill").textContent = tableIsFull ? "Complet" : "Disponible";
+  $("#availability-pill").classList.toggle("full", tableIsFull);
   renderOccupants(table);
-  renderGuestOptions(table.remainingSeats);
+  configureGuestCount(table);
   $("#panel-empty").hidden = true;
   bookingForm.hidden = false;
-  $("#save-booking").disabled = table.remainingSeats === 0;
+  $("#save-booking").disabled = tableIsFull;
   clearFormMessages();
   renderTables();
   if (window.matchMedia("(max-width: 820px)").matches) {
@@ -324,11 +328,14 @@ async function loadAvailability() {
       selectedTable = availability.get(selectedTable.id) || null;
       if (selectedTable) {
         renderOccupants(selectedTable);
-        $("#selected-table-capacity").textContent = `${selectedTable.remainingSeats} place${selectedTable.remainingSeats === 1 ? "" : "s"} disponible${selectedTable.remainingSeats === 1 ? "" : "s"} sur ${selectedTable.capacity}`;
-        $("#availability-pill").textContent = selectedTable.remainingSeats > 0 ? "Disponible" : "Complet";
-        $("#availability-pill").classList.toggle("full", selectedTable.remainingSeats === 0);
-        renderGuestOptions(selectedTable.remainingSeats, true);
-        $("#save-booking").disabled = submitted || selectedTable.remainingSeats === 0;
+        $("#selected-table-capacity").textContent = selectedTable.unlimitedCapacity
+          ? "Capacité sans limite prédéfinie"
+          : `${selectedTable.remainingSeats} place${selectedTable.remainingSeats === 1 ? "" : "s"} disponible${selectedTable.remainingSeats === 1 ? "" : "s"} sur ${selectedTable.capacity}`;
+        const tableIsFull = !selectedTable.unlimitedCapacity && selectedTable.remainingSeats === 0;
+        $("#availability-pill").textContent = tableIsFull ? "Complet" : "Disponible";
+        $("#availability-pill").classList.toggle("full", tableIsFull);
+        configureGuestCount(selectedTable, true);
+        $("#save-booking").disabled = submitted || tableIsFull;
       } else {
         bookingForm.hidden = true;
         $("#panel-empty").hidden = false;
@@ -336,10 +343,14 @@ async function loadAvailability() {
     }
 
     renderTables();
-    const openTables = [...availability.values()].filter((table) => table.remainingSeats > 0);
-    const availableSeats = openTables.reduce((sum, table) => sum + table.remainingSeats, 0);
+    const openTables = [...availability.values()].filter(
+      (table) => table.unlimitedCapacity || table.remainingSeats > 0
+    );
+    const availableSeats = openTables.some((table) => table.unlimitedCapacity)
+      ? "Illimité"
+      : String(openTables.reduce((sum, table) => sum + table.remainingSeats, 0));
     $("#available-tables").textContent = String(openTables.length);
-    $("#available-seats").textContent = String(availableSeats);
+    $("#available-seats").textContent = availableSeats;
     $("#available-count").textContent = String(openTables.length);
     $("#availability-caption").textContent = formatDate(selectedDate, { weekday: "long", day: "numeric", month: "long" });
     $("#plan-loading").hidden = true;
@@ -408,7 +419,7 @@ bookingForm.addEventListener("submit", async (event) => {
     showBookingError(message);
     if (error.message.toLowerCase().includes("table_full")) await loadAvailability();
   } finally {
-    submitButton.disabled = submitted || !selectedTable || selectedTable.remainingSeats === 0;
+    submitButton.disabled = submitted || !selectedTable || (!selectedTable.unlimitedCapacity && selectedTable.remainingSeats === 0);
     submitButton.innerHTML = submitted
       ? "Réservation enregistrée <span>✓</span>"
       : 'Confirmer la réservation <span>→</span>';
