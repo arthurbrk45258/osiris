@@ -53,7 +53,7 @@
         <div class="section-intro">
           <p class="eyebrow">VOTRE SOIRÉE, VOTRE ESPACE</p>
           <h2>Choisissez votre table<span class="heading-period">.</span></h2>
-          <p>Sélectionnez une date puis une table sur le plan. Votre demande sera confirmée par notre équipe.</p>
+          <p>Sélectionnez une date et rejoignez une table disponible. Les places et les profils Instagram sont actualisés depuis la base de données.</p>
         </div>
 
         <div class="booking-layout">
@@ -63,16 +63,18 @@
                 <p class="eyebrow">LA SALLE</p>
                 <h3 id="plan-title">Plan de la boîte</h3>
               </div>
-              <span class="room-status"><i></i> Choisissez votre table</span>
+              <span class="room-status" id="room-status"><i></i> Disponibilités en direct</span>
             </div>
             <div class="date-area">
               <div class="date-heading"><span>CHOISIR UNE DATE</span><span id="month-label"></span></div>
               <div class="date-strip" id="date-strip" role="group" aria-label="Dates disponibles"></div>
+              <p class="availability-status" id="availability-status" role="status" aria-live="polite">Chargement des disponibilités…</p>
             </div>
             <div class="floor-meta">
-              <div><h4>Disposition des tables</h4><span>Salle principale · Sous réserve de confirmation</span></div>
+              <div><h4>Disposition des tables</h4><span>Choisissez une table pour voir les places et les Instagram déjà inscrits.</span></div>
               <div class="legend" aria-label="Légende du plan">
-                <span><i class="legend-table"></i>Table</span>
+                <span><i class="legend-table"></i>Places disponibles</span>
+                <span><i class="legend-full"></i>Complète</span>
                 <span><i class="legend-picked"></i>Votre choix</span>
               </div>
             </div>
@@ -88,7 +90,7 @@
             </div>
             <div class="floor-footer">
               <span><i class="gold-dot"></i>Choix soumis à validation par notre équipe.</span>
-              <span id="table-count">12 tables</span>
+              <span id="table-count">—</span>
             </div>
           </section>
 
@@ -111,25 +113,23 @@
                 <span><small>VOTRE SÉLECTION</small><strong id="chosen-table-name">Table 01</strong><small id="chosen-date"></small></span>
                 <button class="change-table" type="button" id="change-table">Modifier</button>
               </div>
+              <div class="table-occupants" id="table-occupants" aria-live="polite"></div>
               <input type="hidden" name="tableId" id="table-id" required>
               <input type="hidden" name="tableName" id="table-name">
               <input type="hidden" name="date" id="service-date" required>
 
               <label for="guest-count">Nombre de personnes</label>
               <div class="input-shell select-shell"><span class="input-icon" aria-hidden="true">♙</span>
-                <select id="guest-count" name="guests" required>
-                  <option value="" selected disabled>Combien serez-vous ?</option>
-                  <option value="2">2 personnes</option>
-                  <option value="4">4 personnes</option>
-                  <option value="6">6 personnes</option>
-                  <option value="8">8 personnes</option>
-                  <option value="10">10 personnes</option>
-                  <option value="12">12 personnes ou plus</option>
+                <select id="guest-count" name="guests" required disabled>
+                  <option value="" selected disabled>Choisissez une table</option>
                 </select>
               </div>
               <div class="form-divider"><span>VOS COORDONNÉES</span></div>
               <label for="guest-name">Nom complet</label>
               <div class="input-shell"><span class="input-icon" aria-hidden="true">◇</span><input id="guest-name" name="name" type="text" autocomplete="name" placeholder="Votre nom" maxlength="70" required></div>
+              <label for="guest-instagram">Votre Instagram <span class="optional">(visible par les autres clients)</span></label>
+              <div class="input-shell"><span class="input-icon instagram-icon" aria-hidden="true">@</span><input id="guest-instagram" name="instagram" type="text" autocomplete="off" placeholder="votrecompte" maxlength="31" pattern="@?[A-Za-z0-9._]{1,30}" aria-describedby="instagram-privacy" required></div>
+              <p class="privacy-note" id="instagram-privacy">Seul votre identifiant Instagram sera affiché sur le plan. Vos coordonnées et votre message restent privés.</p>
               <div class="field-row">
                 <div>
                   <label for="guest-email">E-mail</label>
@@ -144,7 +144,7 @@
               <textarea id="guest-message" name="message" rows="2" maxlength="500" placeholder="Occasion spéciale, préférence…"></textarea>
               <p class="form-error" id="form-error" role="alert" aria-live="assertive" hidden></p>
               <p class="form-success" id="form-success" role="status" aria-live="polite" hidden></p>
-              <button class="submit-button" type="submit" id="submit-button">Envoyer ma demande <span aria-hidden="true">↗</span></button>
+              <button class="submit-button" type="submit" id="submit-button" disabled>Rejoindre cette table <span aria-hidden="true">↗</span></button>
               <p class="form-legal">En envoyant ce formulaire, vous demandez une réservation. Elle ne sera définitive qu’après confirmation de notre équipe.</p>
             </form>
 

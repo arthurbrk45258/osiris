@@ -6,8 +6,26 @@ Site client responsive pour choisir une date et une table, puis envoyer une dema
 
 Ouvrir `index.html` dans un navigateur. Aucun paquet n’est nécessaire.
 
-## Transmission des demandes
+## Connexion à la base de données
 
-Le parcours de sélection est interactif. Pour transmettre les demandes à l’équipe, renseigner l’attribut `data-endpoint` du formulaire `#booking-form` dans `index.html` avec l’URL d’un endpoint HTTPS. Le site envoie un `POST` JSON contenant `date`, `tableId`, `tableName`, `guests`, `name`, `email`, `phone` et `message`. L’endpoint doit répondre avec un statut HTTP de succès (2xx) seulement après avoir enregistré la demande; les erreurs sont affichées au client.
+Les disponibilités ne sont jamais simulées ni enregistrées dans le navigateur. Pour activer le site, renseigner l’URL d’un endpoint HTTPS dans `data-endpoint` sur le formulaire `#booking-form` dans `index.html`. Le navigateur demande les disponibilités pour la date sélectionnée en `GET` avec le paramètre `date` (format `AAAA-MM-JJ`). L’endpoint doit retourner les 12 tables avec leur capacité, les places occupées et restantes, et les identifiants Instagram rendus publics :
 
-Le dépôt de l’espace équipe est séparé et son schéma actuel n’expose pas de soumission publique de demandes en attente. Il faut donc mettre en place un endpoint sécurisé et son stockage, puis intégrer la validation des demandes à l’espace équipe avant d’activer l’envoi. Sans endpoint configuré, le formulaire n’affiche pas de confirmation fictive.
+```json
+{
+  "tables": [
+    {
+      "id": "T01",
+      "capacity": 8,
+      "occupiedSeats": 3,
+      "remainingSeats": 5,
+      "instagramHandles": ["compte1", "compte2"]
+    }
+  ]
+}
+```
+
+Le compte des places occupées et des places restantes doit correspondre à la capacité. Les données sont actualisées à l’ouverture, au changement de date et toutes les 15 secondes; les réponses GET ne sont pas mises en cache.
+
+Lors d’une réservation ou d’une demande pour rejoindre une table, le navigateur envoie un `POST` JSON à la même URL avec `date`, `tableId`, `tableName`, `guests`, `name`, `instagram`, `email`, `phone` et `message`. L’endpoint doit enregistrer les données dans la base avant de répondre en succès (2xx), vérifier la capacité de façon atomique et renvoyer `409 Conflict` si la table est complète. L’adresse e-mail, le nom, le téléphone et le message ne doivent jamais être inclus dans la réponse GET; seuls les identifiants Instagram sont affichés publiquement. Les identifiants doivent être stockés dans la base et la réservation doit être visible par l’équipe.
+
+L’URL n’est pas encore configurée : l’interface affiche alors explicitement que la connexion à la base reste à faire et désactive la réservation. Aucun faux succès ou stockage local n’est utilisé. La connexion à la base et l’intégration avec l’espace équipe seront activées à réception des informations de configuration et du schéma de base.
